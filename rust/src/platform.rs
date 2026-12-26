@@ -348,8 +348,9 @@ mod win {
         dib.extend_from_slice(&1_u16.to_le_bytes());
         dib.extend_from_slice(&32_u16.to_le_bytes());
         dib.resize(40, 0);
-        for pixel in image.pixels() {
-            dib.extend_from_slice(&[pixel[2], pixel[1], pixel[0], 255]);
+        for pixel in image.pixels().copied() {
+            let [red, green, blue] = imaging::over_white(pixel);
+            dib.extend_from_slice(&[blue, green, red, 255]);
         }
         dib
     }
@@ -544,7 +545,10 @@ mod win {
             copy(&expected).expect("publish PNG and DIB formats to the native clipboard");
             assert_eq!(paste().expect("paste clipboard PNG"), expected);
             let opaque = RgbaImage::from_fn(11, 7, |x, y| {
-                image::Rgba([x as u8 * 17, y as u8 * 24, 151, 255])
+                let source = expected.get_pixel(x, y);
+                let rgb = [source[0], source[1], source[2]]
+                    .map(|value| ((u16::from(value) * 77 + 255 * 178) / 255) as u8);
+                image::Rgba([rgb[0], rgb[1], rgb[2], 255])
             });
             {
                 let clipboard = Clipboard::open().expect("open native clipboard");

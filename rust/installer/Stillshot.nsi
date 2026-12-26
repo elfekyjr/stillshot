@@ -37,7 +37,7 @@ Section
     IfErrors failure
     CreateShortcut "$SMPROGRAMS\Stillshot.lnk" "$INSTDIR\Stillshot.exe"
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Stillshot" "DisplayName" "Stillshot"
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Stillshot" "DisplayVersion" "2.0.0"
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Stillshot" "DisplayVersion" "2.0.1"
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Stillshot" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Stillshot" "DisplayIcon" "$INSTDIR\Stillshot.exe"
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Stillshot" "UninstallString" '"$INSTDIR\Uninstall Stillshot.exe"'

@@ -88,13 +88,8 @@ pub fn save(image: &RgbaImage, path: &Path, format: ImageFormat, replace: bool) 
             .map_err(message)?,
         ImageFormat::Jpeg => {
             let mut rgb = Vec::with_capacity(image.width() as usize * image.height() as usize * 3);
-            for Rgba([red, green, blue, alpha]) in image.pixels().copied() {
-                for channel in [red, green, blue] {
-                    let value = (u32::from(channel) * u32::from(alpha)
-                        + 255 * (255 - u32::from(alpha)))
-                        / 255;
-                    rgb.push(value as u8);
-                }
+            for pixel in image.pixels().copied() {
+                rgb.extend_from_slice(&over_white(pixel));
             }
             image::codecs::jpeg::JpegEncoder::new_with_quality(&mut temporary, 90)
                 .encode(
@@ -122,6 +117,12 @@ pub fn save(image: &RgbaImage, path: &Path, format: ImageFormat, replace: bool) 
         temporary.persist_noclobber(path).map_err(message)?;
     }
     Ok(())
+}
+
+pub fn over_white(Rgba([red, green, blue, alpha]): Rgba<u8>) -> [u8; 3] {
+    let alpha = u16::from(alpha);
+    [red, green, blue]
+        .map(|channel| ((u16::from(channel) * alpha + 255 * (255 - alpha)) / 255) as u8)
 }
 
 pub fn message(error: impl std::fmt::Display) -> String {
@@ -228,6 +229,13 @@ pub fn stitch(paths: &[std::path::PathBuf]) -> Result<RgbaImage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opaque_exports_do_not_reveal_transparent_colors() {
+        assert_eq!(over_white(Rgba([16, 94, 171, 0])), [255, 255, 255]);
+        assert_eq!(over_white(Rgba([16, 94, 171, 255])), [16, 94, 171]);
+        assert_eq!(over_white(Rgba([0, 128, 255, 128])), [127, 191, 255]);
+    }
 
     #[test]
     fn bounds_and_import_round_trip() {

@@ -65,3 +65,7 @@ On macOS, run `./build.sh` to build a local app. For a universal DMG, install th
 On Windows, run `cargo build --locked --release --manifest-path rust/Cargo.toml` with native MSVC Build Tools. To build the installer, run `makensis /DSTILLSHOT_BINARY=..\target\release\stillshot.exe Stillshot.nsi` from `rust\installer`. Run RustSec with `cargo audit` from `rust`.
 
 The automated tests cover bounded image decoding, editing, history, stitching, export, and library writes. Live capture, clipboard integration, and installation should also be checked on each target OS. See [LICENSE](LICENSE) for redistribution terms.
+
+For a live Windows check, run `cargo test --locked windows_live -- --ignored --test-threads=1 --nocapture` from `rust` in a disposable Windows desktop session. The tests replace the clipboard with synthetic images. They verify window, display, and region capture against a synthetic window without saving screenshots.
+
+Each shipped fix gets a new patch version and Git tag. Update the Cargo version and lockfile, macOS bundle versions, Windows installer version, and release download links together.

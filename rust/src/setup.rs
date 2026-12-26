@@ -166,6 +166,10 @@ mod mac {
             }
             Err(error) => return Err(message(error)),
         };
+        install_bundles(source, target, stage)
+    }
+
+    fn install_bundles(source: &Path, target: &Path, stage: tempfile::TempDir) -> Result<String> {
         for (name, id) in BUNDLES {
             let input = source.join(name);
             validate(&input, id)?;
@@ -230,6 +234,21 @@ mod mac {
             "Installed Stillshot and Uninstall Stillshot in {}.",
             target.display()
         ))
+    }
+
+    #[test]
+    #[ignore = "requires a mounted signed Stillshot DMG"]
+    fn installs_and_upgrades_signed_bundles() {
+        let source = PathBuf::from(std::env::var_os("STILLSHOT_TEST_DMG").unwrap());
+        let target = tempfile::tempdir().unwrap();
+        for _ in 0..2 {
+            let stage = tempfile::tempdir_in(target.path()).unwrap();
+            install_bundles(&source, target.path(), stage).unwrap();
+            for (name, id) in BUNDLES {
+                validate(&target.path().join(name), id).unwrap();
+            }
+        }
+        assert_eq!(fs::read_dir(target.path()).unwrap().count(), 2);
     }
 
     fn uninstall() -> Result<String> {

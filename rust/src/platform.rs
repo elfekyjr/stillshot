@@ -180,8 +180,28 @@ mod win {
             if original.is_null() || original as isize == -1 {
                 return Err("Could not select the capture bitmap.".into());
             }
+            let byte_count = size.0 as usize * size.1 as usize * 4;
             let result = match window {
-                Some(hwnd) => PrintWindow(hwnd, memory.0, 2),
+                Some(hwnd) => {
+                    // Ask the window to render itself first. The compositor mode can
+                    // supply the rendering for windows that paint blank with WM_PRINT.
+                    let classic = PrintWindow(hwnd, memory.0, 0);
+                    GdiFlush();
+                    let blank = std::slice::from_raw_parts(pixels.cast::<u8>(), byte_count)
+                        .chunks_exact(4)
+                        .all(|pixel| pixel[..3] == [0, 0, 0]);
+                    if classic == 0 || blank {
+                        let composited = PrintWindow(hwnd, memory.0, 2);
+                        GdiFlush();
+                        if composited == 0 && classic != 0 {
+                            // The first call succeeded with a legitimate black image.
+                            std::ptr::write_bytes(pixels.cast::<u8>(), 0, byte_count);
+                        }
+                        classic | composited
+                    } else {
+                        classic
+                    }
+                }
                 None => BitBlt(
                     memory.0,
                     0,
@@ -202,10 +222,7 @@ mod win {
                         .into(),
                 );
             }
-            let bytes = std::slice::from_raw_parts(
-                pixels.cast::<u8>(),
-                size.0 as usize * size.1 as usize * 4,
-            );
+            let bytes = std::slice::from_raw_parts(pixels.cast::<u8>(), byte_count);
             let mut rgba = Vec::with_capacity(bytes.len());
             for pixel in bytes.chunks_exact(4) {
                 rgba.extend_from_slice(&[pixel[2], pixel[1], pixel[0], 255]);

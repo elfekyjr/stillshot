@@ -340,8 +340,7 @@ mod win {
             .or_else(|_| clipboard.read(8, decode_dib)) // CF_DIB
     }
 
-    pub fn copy(image: &RgbaImage) -> Result<()> {
-        let bytes = imaging::png(image)?;
+    fn dib(image: &RgbaImage) -> Vec<u8> {
         let mut dib = Vec::with_capacity(40 + image.as_raw().len());
         dib.extend_from_slice(&40_u32.to_le_bytes());
         dib.extend_from_slice(&(image.width() as i32).to_le_bytes());
@@ -352,6 +351,12 @@ mod win {
         for pixel in image.pixels() {
             dib.extend_from_slice(&[pixel[2], pixel[1], pixel[0], 255]);
         }
+        dib
+    }
+
+    pub fn copy(image: &RgbaImage) -> Result<()> {
+        let bytes = imaging::png(image)?;
+        let dib = dib(image);
         let clipboard = Clipboard::open()?;
         if unsafe { EmptyClipboard() } == 0 {
             return Err("Windows could not clear the clipboard.".into());
@@ -359,6 +364,202 @@ mod win {
         clipboard.write(Clipboard::png_format(), &bytes)?;
         let _ = clipboard.write(8, &dib);
         Ok(())
+    }
+    #[cfg(test)]
+    mod windows_live {
+        use super::*;
+        use std::{sync::mpsc, thread, time::Duration};
+
+        const CAPTURE_COLOR: u32 = 0x003b8ee9;
+        static CLASS: &[u16] = &[
+            83, 116, 105, 108, 108, 115, 104, 111, 116, 70, 105, 120, 116, 117, 114, 101, 0,
+        ];
+
+        unsafe fn paint(hwnd: HWND, dc: HDC) {
+            unsafe {
+                let mut rect = RECT::default();
+                if GetClientRect(hwnd, &mut rect) != 0 {
+                    let brush = CreateSolidBrush(CAPTURE_COLOR);
+                    FillRect(dc, &rect, brush);
+                    DeleteObject(brush);
+                }
+            }
+        }
+
+        unsafe extern "system" fn window_proc(
+            hwnd: HWND,
+            message: u32,
+            wparam: usize,
+            lparam: isize,
+        ) -> isize {
+            unsafe {
+                match message {
+                    WM_PAINT => {
+                        let mut ps = PAINTSTRUCT::default();
+                        let dc = BeginPaint(hwnd, &mut ps);
+                        paint(hwnd, dc);
+                        EndPaint(hwnd, &ps);
+                        0
+                    }
+                    WM_PRINT | WM_PRINTCLIENT => {
+                        paint(hwnd, wparam as HDC);
+                        0
+                    }
+                    WM_DESTROY => {
+                        PostQuitMessage(0);
+                        0
+                    }
+                    _ => DefWindowProcW(hwnd, message, wparam, lparam),
+                }
+            }
+        }
+
+        struct Fixture {
+            hwnd: isize,
+            join: Option<thread::JoinHandle<()>>,
+        }
+
+        impl Fixture {
+            fn show() -> Self {
+                let (send, receive) = mpsc::channel();
+                let join = thread::spawn(move || unsafe {
+                    let instance =
+                        windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(null());
+                    let registration = WNDCLASSW {
+                        hInstance: instance,
+                        lpszClassName: CLASS.as_ptr(),
+                        lpfnWndProc: Some(window_proc),
+                        ..Default::default()
+                    };
+                    if RegisterClassW(&registration) == 0 {
+                        let _ = send.send(0);
+                        return;
+                    }
+                    let hwnd = CreateWindowExW(
+                        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
+                        CLASS.as_ptr(),
+                        CLASS.as_ptr(),
+                        WS_POPUP,
+                        42,
+                        42,
+                        272,
+                        162,
+                        null_mut(),
+                        null_mut(),
+                        instance,
+                        null(),
+                    );
+                    if hwnd.is_null() {
+                        let _ = send.send(0);
+                        return;
+                    }
+                    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                    UpdateWindow(hwnd);
+                    let _ = send.send(hwnd as isize);
+                    let mut message = MSG::default();
+                    while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
+                        TranslateMessage(&message);
+                        DispatchMessageW(&message);
+                    }
+                    UnregisterClassW(CLASS.as_ptr(), instance);
+                });
+                let hwnd = receive
+                    .recv_timeout(Duration::from_secs(10))
+                    .expect("fixture launch");
+                assert_ne!(hwnd, 0, "could not create the Win32 window fixture");
+                Self {
+                    hwnd,
+                    join: Some(join),
+                }
+            }
+        }
+
+        impl Drop for Fixture {
+            fn drop(&mut self) {
+                unsafe {
+                    PostMessageW(self.hwnd as HWND, WM_CLOSE, 0, 0);
+                }
+                if let Some(join) = self.join.take() {
+                    join.join().expect("fixture shutdown");
+                }
+            }
+        }
+
+        #[test]
+        #[ignore = "requires an interactive Windows desktop; contains only a synthetic fixture"]
+        fn captures_display_region_and_window() {
+            let fixture = Fixture::show();
+            let color = image::Rgba([0xe9, 0x8e, 0x3b, 255]);
+            let selected = Window {
+                title: String::from("Stillshot fixture"),
+                handle: fixture.hwnd,
+                process: std::process::id(),
+            };
+            let window = capture(&Capture::Window(selected)).expect("PrintWindow capture");
+            assert_eq!(window.dimensions(), (272, 162));
+            assert_eq!(
+                *window.get_pixel(120, 70),
+                color,
+                "PrintWindow fixture pixel"
+            );
+
+            let mut captured = None;
+            for _ in 0..15 {
+                let display = capture(&Capture::Display).expect("primary monitor BitBlt");
+                if display.get_pixel_checked(150, 100) == Some(&color) {
+                    captured = Some(display);
+                    break;
+                }
+                thread::sleep(Duration::from_millis(120));
+            }
+            let display = captured
+                .expect("the interactive display did not show the synthetic foreground fixture");
+            let region = capture(&Capture::Region).expect("virtual monitor BitBlt");
+            let (x, y) = unsafe {
+                (
+                    GetSystemMetrics(SM_XVIRTUALSCREEN),
+                    GetSystemMetrics(SM_YVIRTUALSCREEN),
+                )
+            };
+            let (left, top) = (
+                u32::try_from(142 - x).unwrap(),
+                u32::try_from(92 - y).unwrap(),
+            );
+            let cropped = crate::editor::crop(&region, (left, top), (left + 16, top + 16))
+                .expect("capture region crop");
+            assert!(cropped.pixels().all(|pixel| *pixel == color));
+            assert!(display.width() <= region.width());
+            assert!(display.height() <= region.height());
+            println!(
+                "Native PrintWindow, primary display BitBlt, and virtual display region passed."
+            );
+        }
+
+        #[test]
+        #[ignore = "modifies the clipboard; run only in a disposable Windows session"]
+        fn copies_png_and_pastes_png_and_native_dib() {
+            let expected = RgbaImage::from_fn(11, 7, |x, y| {
+                image::Rgba([x as u8 * 17, y as u8 * 24, 151, 77])
+            });
+            copy(&expected).expect("publish PNG and DIB formats to the native clipboard");
+            assert_eq!(paste().expect("paste clipboard PNG"), expected);
+            let opaque = RgbaImage::from_fn(11, 7, |x, y| {
+                image::Rgba([x as u8 * 17, y as u8 * 24, 151, 255])
+            });
+            {
+                let clipboard = Clipboard::open().expect("open native clipboard");
+                assert_eq!(
+                    clipboard.read(8, decode_dib).expect("read companion DIB"),
+                    opaque
+                );
+                assert_ne!(unsafe { EmptyClipboard() }, 0);
+                clipboard
+                    .write(8, &dib(&opaque))
+                    .expect("publish only native DIB");
+            }
+            assert_eq!(paste().expect("paste native DIB fallback"), opaque);
+            println!("Native clipboard PNG, RGB DIB, and DIB-only paste passed.");
+        }
     }
 }
 

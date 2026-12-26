@@ -22,6 +22,11 @@ fn windows_msi(executable: &Path, output: &Path) -> Result<()> {
     } else {
         ""
     };
+    let properties = if native {
+        ""
+    } else {
+        r#"<Property Id="ARPNOMODIFY" Value="1"/>"#
+    };
     let version = env!("CARGO_PKG_VERSION");
     let authoring = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -30,7 +35,7 @@ fn windows_msi(executable: &Path, output: &Path) -> Result<()> {
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine"/>
     <MajorUpgrade DowngradeErrorMessage="A newer version of Stillshot is already installed."/>
     <Media Id="1" Cabinet="Stillshot.cab" EmbedCab="yes"/>
-    <Property Id="ARPNOMODIFY" Value="1"/>
+    {properties}
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLFOLDER" Name="Stillshot">

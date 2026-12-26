@@ -31,12 +31,15 @@ fn main() -> Result<()> {
         let target = env::var("STILLSHOT_WINDOWS_TARGET")
             .unwrap_or_else(|_| "x86_64-pc-windows-msvc".into());
         let dir = tempfile::tempdir()?;
-        build(&manifest, dir.path(), &target)?;
+        let target_dir = env::var_os("STILLSHOT_BUILD_TARGET_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| dir.path().to_owned());
+        build(&manifest, &target_dir, &target)?;
         if output.extension().and_then(|extension| extension.to_str()) != Some("msi") {
             return Err("Windows package output must have an .msi extension".into());
         }
         windows_msi(
-            &dir.path().join(target).join("release/stillshot.exe"),
+            &target_dir.join(target).join("release/stillshot.exe"),
             &output,
         )?;
         return Ok(());

@@ -7,7 +7,7 @@ Stillshot is an MIT-licensed screenshot editor for macOS and Windows. Both versi
 [![Download Stillshot for macOS (.dmg)](https://img.shields.io/badge/macOS-Download%20DMG-ff9f66?style=for-the-badge)](https://github.com/elfekyjr/stillshot/releases/download/v2.1.0/Stillshot-2.1.0.dmg)
 [![Download Stillshot for Windows (.exe)](https://img.shields.io/badge/Windows-Download%20Installer-ff9f66?style=for-the-badge)](https://github.com/elfekyjr/stillshot/releases/download/v2.1.0/Stillshot-2.1.0-Windows-x64-Setup.exe)
 
-[Release notes and SHA-256 checksums](https://github.com/elfekyjr/stillshot/releases/tag/v2.1.0)
+[Release notes and SHA-256 checksums](https://github.com/elfekyjr/stillshot/releases/tag/v2.1.0) · [Browse the exact v2.1.0 source](https://github.com/elfekyjr/stillshot/tree/v2.1.0)
 
 ## Screenshots
 

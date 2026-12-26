@@ -20,8 +20,12 @@ use std::{
 const INK: Color32 = Color32::from_rgb(237, 240, 248);
 const MUTED: Color32 = Color32::from_rgb(166, 176, 194);
 const ORANGE: Color32 = Color32::from_rgb(255, 164, 109);
-const PANEL: Color32 = Color32::from_rgb(26, 30, 40);
-const STAGE: Color32 = Color32::from_rgb(20, 24, 33);
+const PANEL: Color32 = Color32::from_rgb(24, 29, 39);
+const STAGE: Color32 = Color32::from_rgb(15, 21, 31);
+const RIBBON: Color32 = Color32::from_rgb(28, 35, 49);
+const CONTROL: Color32 = Color32::from_rgb(35, 44, 59);
+const BORDER: Color32 = Color32::from_rgb(43, 54, 73);
+const SELECTED: Color32 = Color32::from_rgb(63, 46, 44);
 
 type ImageResult = imaging::Result<RgbaImage>;
 enum Event {
@@ -78,8 +82,15 @@ pub fn style(ctx: &egui::Context) {
     style.visuals.panel_fill = PANEL;
     style.visuals.window_fill = PANEL;
     style.visuals.override_text_color = Some(INK);
-    style.visuals.widgets.inactive.bg_fill = Color32::from_rgb(45, 51, 66);
-    style.visuals.widgets.hovered.bg_fill = Color32::from_rgb(60, 68, 85);
+    style.visuals.widgets.inactive.bg_fill = CONTROL;
+    style.visuals.widgets.inactive.weak_bg_fill = CONTROL;
+    style.visuals.widgets.hovered.bg_fill = Color32::from_rgb(52, 64, 84);
+    style.visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(52, 64, 84);
+    style.visuals.widgets.inactive.corner_radius = 7.into();
+    style.visuals.widgets.hovered.corner_radius = 7.into();
+    style.visuals.widgets.active.corner_radius = 7.into();
+    style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER);
+    style.visuals.window_corner_radius = 12.into();
     style.visuals.selection.bg_fill = Color32::from_rgb(83, 55, 43);
     style.visuals.selection.stroke = Stroke::new(1.0_f32, ORANGE);
     style.spacing.item_spacing = Vec2::new(8.0, 8.0);
@@ -460,74 +471,110 @@ impl Stillshot {
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     if let Some(logo) = &self.logo {
-                        ui.image((logo.id(), Vec2::splat(43.0)));
+                        ui.image((logo.id(), Vec2::splat(45.0)));
                     }
                     ui.label(RichText::new("Stillshot").size(24.0).strong());
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_enabled_ui(!self.busy && self.region.is_none(), |ui| {
-                            ui.menu_button(RichText::new("Capture").strong().color(ORANGE), |ui| {
-                                if ui.button("Region").clicked() {
-                                    ui.close();
-                                    self.capture(ctx, Capture::Region);
-                                }
-                                ui.menu_button("Window", |ui| {
-                                    let windows = platform::windows();
-                                    if windows.is_empty() {
-                                        ui.label("No windows are available.");
-                                    }
-                                    egui::ScrollArea::vertical()
-                                        .max_height(280.0)
-                                        .show(ui, |ui| {
-                                            for window in windows {
-                                                if ui.button(&window.title).clicked() {
-                                                    ui.close();
-                                                    self.capture(ctx, Capture::Window(window));
-                                                }
-                                            }
-                                        });
-                                });
-                                if ui.button("Primary display").clicked() {
-                                    ui.close();
-                                    self.capture(ctx, Capture::Display);
-                                }
-                                ui.separator();
-                                if ui.button("Stitch scrolling screenshots…").clicked() {
-                                    ui.close();
-                                    self.stitch_dialog(ctx);
-                                }
-                            });
+                            if ui
+                                .button("Stitch")
+                                .on_hover_text("Combine overlapping screenshots in filename order")
+                                .clicked()
+                            {
+                                self.stitch_dialog(ctx);
+                            }
                             egui::ComboBox::from_id_salt("delay")
+                                .width(84.0)
                                 .selected_text(if self.delay == 0 {
                                     "No delay".into()
                                 } else {
                                     format!("{} seconds", self.delay)
                                 })
                                 .show_ui(ui, |ui| {
-                                    for value in [0, 3, 5, 10] {
+                                    for delay in [0, 3, 5, 10] {
                                         ui.selectable_value(
                                             &mut self.delay,
-                                            value,
-                                            if value == 0 {
+                                            delay,
+                                            if delay == 0 {
                                                 "No delay".into()
                                             } else {
-                                                format!("{value} seconds")
+                                                format!("{delay} seconds")
                                             },
                                         );
                                     }
                                 });
+                            ui.add_space(5.0);
+                            ui.separator();
+                            ui.add_space(5.0);
+                            if ui
+                                .button("Display")
+                                .on_hover_text("Capture the primary display")
+                                .clicked()
+                            {
+                                self.capture(ctx, Capture::Display);
+                            }
+                            #[cfg(target_os = "macos")]
+                            if let Some(window) = platform::windows().into_iter().next() {
+                                if ui.button("Window").on_hover_text(&window.title).clicked() {
+                                    self.capture(ctx, Capture::Window(window));
+                                }
+                            }
+                            #[cfg(windows)]
+                            ui.menu_button("Window", |ui| {
+                                let windows = platform::windows();
+                                if windows.is_empty() {
+                                    ui.label("No visible windows.");
+                                }
+                                egui::ScrollArea::vertical()
+                                    .max_height(280.0)
+                                    .show(ui, |ui| {
+                                        for window in windows {
+                                            if ui.button(&window.title).clicked() {
+                                                ui.close();
+                                                self.capture(ctx, Capture::Window(window));
+                                            }
+                                        }
+                                    });
+                            });
+                            if ui.add(primary("Capture region")).clicked() {
+                                self.capture(ctx, Capture::Region);
+                            }
                         });
                     });
                 });
             });
     }
 
+    fn ribbon(&mut self, ctx: &egui::Context) {
+        egui::TopBottomPanel::top("annotation-ribbon")
+            .frame(
+                egui::Frame::new()
+                    .fill(RIBBON)
+                    .inner_margin(egui::Margin::symmetric(14, 8))
+                    .stroke(Stroke::new(1.0_f32, BORDER)),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    let tool_width = ((ui.available_width() - 116.0) / Tool::ALL.len() as f32)
+                        .clamp(66.0, 100.0);
+                    for tool in Tool::ALL {
+                        if tool_tile(ui, tool, self.tool == tool, tool_width).clicked() {
+                            self.tool = tool;
+                            self.points.clear();
+                        }
+                    }
+                });
+            });
+    }
+
     fn sidebars(&mut self, ctx: &egui::Context) {
         egui::SidePanel::left("library")
-            .exact_width(185.0)
-            .frame(panel(14))
+            .exact_width(192.0)
+            .frame(panel(16))
             .resizable(false)
             .show(ctx, |ui| {
-                ui.heading("Library");
+                ui.label(RichText::new("Library").size(16.0).strong());
+                ui.add_space(3.0);
                 ui.horizontal(|ui| {
                     if ui.button("Open image").clicked() {
                         self.open_dialog(ctx);
@@ -538,17 +585,15 @@ impl Stillshot {
                 });
                 ui.separator();
                 if let Some(name) = &self.preview_name {
-                    ui.painter().rect_filled(
-                        ui.available_rect_before_wrap()
-                            .intersect(Rect::from_min_size(
-                                ui.next_widget_position(),
-                                Vec2::new(178.0, 45.0),
-                            )),
-                        6,
-                        PANEL,
-                    );
-                    ui.label(RichText::new(name).strong().color(ORANGE));
-                    ui.label(RichText::new("Sample image").color(MUTED));
+                    egui::Frame::new()
+                        .fill(SELECTED)
+                        .corner_radius(8)
+                        .inner_margin(10)
+                        .show(ui, |ui| {
+                            ui.set_min_width(ui.available_width().max(136.0));
+                            ui.label(RichText::new(name).strong().color(ORANGE));
+                            ui.label(RichText::new("Sample image").size(12.0).color(MUTED));
+                        });
                 } else if self.entries.is_empty() {
                     ui.label(RichText::new("Captures and imports appear here.").color(MUTED));
                 }
@@ -566,7 +611,7 @@ impl Stillshot {
                                 space,
                                 6.0,
                                 if selected {
-                                    Color32::from_rgb(65, 49, 45)
+                                    SELECTED
                                 } else {
                                     Color32::from_rgb(43, 50, 64)
                                 },
@@ -610,44 +655,70 @@ impl Stillshot {
                 });
             });
         egui::SidePanel::right("annotations")
-            .exact_width(175.0)
-            .frame(panel(14))
+            .exact_width(194.0)
+            .frame(panel(17))
             .resizable(false)
             .show(ctx, |ui| {
-                ui.heading("Annotate");
-                for tool in Tool::ALL {
-                    if ui
-                        .add_sized(
-                            [ui.available_width(), 27.0],
-                            egui::Button::new(tool.label()).selected(self.tool == tool),
-                        )
-                        .clicked()
-                    {
-                        self.tool = tool;
-                        self.points.clear();
-                    }
-                }
-                ui.separator();
-                ui.label(RichText::new("Color").color(MUTED));
-                ui.horizontal(|ui| {
-                    for sample in [
-                        ORANGE,
-                        Color32::YELLOW,
-                        Color32::LIGHT_GREEN,
-                        Color32::LIGHT_BLUE,
-                        Color32::LIGHT_RED,
-                    ] {
-                        let (rect, response) =
-                            ui.allocate_exact_size(Vec2::splat(15.0), Sense::click());
-                        ui.painter().circle_filled(rect.center(), 6.5, sample);
-                        if response.clicked() {
-                            self.color = sample;
+                ui.label(RichText::new("Tool properties").size(16.0).strong());
+                ui.add_space(7.0);
+                egui::Frame::new()
+                    .fill(CONTROL)
+                    .corner_radius(10)
+                    .inner_margin(12)
+                    .show(ui, |ui| {
+                        ui.set_min_width(ui.available_width().max(130.0));
+                        ui.horizontal(|ui| {
+                            let (icon, _) =
+                                ui.allocate_exact_size(Vec2::splat(23.0), Sense::hover());
+                            paint_tool(ui.painter(), self.tool, icon, ORANGE);
+                            ui.label(RichText::new(self.tool.label()).strong().size(15.0));
+                        });
+                        ui.add_space(2.0);
+                        ui.label(RichText::new(tool_hint(self.tool)).color(MUTED).size(12.0));
+                    });
+
+                if !matches!(self.tool, Tool::Blur | Tool::Redact | Tool::Crop) {
+                    ui.add_space(12.0);
+                    ui.label(RichText::new("Color").strong());
+                    ui.horizontal(|ui| {
+                        for sample in [
+                            ORANGE,
+                            Color32::from_rgb(252, 220, 114),
+                            Color32::from_rgb(113, 216, 185),
+                            Color32::from_rgb(114, 176, 255),
+                            Color32::from_rgb(253, 132, 159),
+                        ] {
+                            let (rect, response) =
+                                ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
+                            ui.painter().circle_filled(rect.center(), 7.0, sample);
+                            if self.color == sample {
+                                ui.painter().circle_stroke(
+                                    rect.center(),
+                                    9.5,
+                                    Stroke::new(1.0_f32, INK),
+                                );
+                            }
+                            if response.clicked() {
+                                self.color = sample;
+                            }
                         }
-                    }
-                    ui.color_edit_button_srgba(&mut self.color);
-                });
-                ui.label(RichText::new("Stroke width").color(MUTED));
-                ui.add(egui::Slider::new(&mut self.stroke, 2..=24));
+                    });
+                    ui.horizontal(|ui| {
+                        ui.color_edit_button_srgba(&mut self.color);
+                        ui.label(RichText::new("Custom color").size(12.0).color(MUTED));
+                    });
+                }
+
+                if !matches!(self.tool, Tool::Redact | Tool::Crop) {
+                    ui.add_space(12.0);
+                    let label = match self.tool {
+                        Tool::Text | Tool::Step => "Size",
+                        Tool::Blur => "Pixel size",
+                        _ => "Stroke width",
+                    };
+                    ui.label(RichText::new(label).strong());
+                    ui.add(egui::Slider::new(&mut self.stroke, 2..=24));
+                }
             });
     }
 
@@ -689,7 +760,7 @@ impl Stillshot {
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
-                            .add_enabled(self.editor.image().is_some(), egui::Button::new("Export"))
+                            .add_enabled(self.editor.image().is_some(), primary("Export"))
                             .clicked()
                         {
                             self.export(ctx);
@@ -729,27 +800,37 @@ impl Stillshot {
             .map(|region| region.texture.id())
             .or_else(|| self.texture.as_ref().map(TextureHandle::id));
         let Some((width, height)) = dimensions else {
-            let available = ui.available_rect_before_wrap();
-            let center = available.center();
+            let center = ui.available_rect_before_wrap().center();
             let mut child = ui.new_child(
                 egui::UiBuilder::new()
-                    .max_rect(Rect::from_center_size(center, Vec2::new(430.0, 153.0))),
+                    .max_rect(Rect::from_center_size(center, Vec2::new(390.0, 215.0))),
             );
-            child.vertical_centered(|ui| {
-                ui.label(RichText::new("Ready to capture").size(32.0).strong());
-                ui.label(
-                    RichText::new("Select a region, window, or display.")
-                        .size(15.0)
-                        .color(MUTED),
-                );
-                ui.add_space(12.0);
-                if ui
-                    .button(RichText::new("Capture region").strong().color(ORANGE))
-                    .clicked()
-                {
-                    self.capture(ctx, Capture::Region);
-                }
-            });
+            egui::Frame::new()
+                .fill(RIBBON)
+                .stroke(Stroke::new(1.0_f32, BORDER))
+                .corner_radius(18)
+                .inner_margin(22)
+                .show(&mut child, |ui| {
+                    ui.set_min_width(344.0);
+                    ui.vertical_centered(|ui| {
+                        if let Some(logo) = &self.logo {
+                            ui.image((logo.id(), Vec2::splat(49.0)));
+                        }
+                        ui.label(RichText::new("Ready to capture").size(29.0).strong());
+                        ui.label(
+                            RichText::new("Capture something or open an image to edit.")
+                                .size(13.0)
+                                .color(MUTED),
+                        );
+                        ui.add_space(8.0);
+                        if ui
+                            .add_enabled(!self.busy, primary("Capture region"))
+                            .clicked()
+                        {
+                            self.capture(ctx, Capture::Region);
+                        }
+                    });
+                });
             return;
         };
         let Some(texture_id) = texture_id else {
@@ -1060,6 +1141,7 @@ impl eframe::App for Stillshot {
         self.events(ctx);
         self.shortcuts(ctx);
         self.header(ctx);
+        self.ribbon(ctx);
         self.sidebars(ctx);
         self.footer(ctx);
         egui::CentralPanel::default()
@@ -1073,7 +1155,7 @@ impl eframe::App for Stillshot {
                         ui.painter().circle_filled(
                             Pos2::new(x, y),
                             0.65,
-                            Color32::from_rgb(46, 53, 69),
+                            Color32::from_rgb(37, 48, 65),
                         );
                         y += 20.0;
                     }
@@ -1089,6 +1171,152 @@ impl eframe::App for Stillshot {
 impl Drop for Stillshot {
     fn drop(&mut self) {
         self.flush(true);
+    }
+}
+
+fn primary(label: &str) -> egui::Button<'_> {
+    egui::Button::new(
+        RichText::new(label)
+            .strong()
+            .color(Color32::from_rgb(38, 24, 19)),
+    )
+    .fill(ORANGE)
+    .corner_radius(8)
+}
+
+fn tool_hint(tool: Tool) -> &'static str {
+    match tool {
+        Tool::Arrow => "Drag from the tail to the point.",
+        Tool::Box => "Drag to draw a rectangular outline.",
+        Tool::Oval => "Drag to outline a rounded area.",
+        Tool::Pen => "Draw a freehand line on the image.",
+        Tool::Highlight => "Drag over an area to add translucent color.",
+        Tool::Text => "Click the image to place a text label.",
+        Tool::Step => "Click to place the next numbered step.",
+        Tool::Blur => "Drag over an area to pixelate it.",
+        Tool::Redact => "Drag to replace sensitive pixels with black.",
+        Tool::Crop => "Drag to keep only the selected area.",
+    }
+}
+
+fn tool_tile(ui: &mut egui::Ui, tool: Tool, selected: bool, width: f32) -> egui::Response {
+    let (area, response) = ui.allocate_exact_size(Vec2::new(width, 52.0), Sense::click());
+    let painter = ui.painter();
+    if selected || response.hovered() {
+        painter.rect_filled(area, 8.0, if selected { SELECTED } else { CONTROL });
+    }
+    if selected || response.has_focus() {
+        painter.rect_stroke(
+            area,
+            8.0,
+            Stroke::new(
+                1.0_f32,
+                if selected {
+                    ORANGE.gamma_multiply(0.65)
+                } else {
+                    MUTED
+                },
+            ),
+            egui::StrokeKind::Inside,
+        );
+    }
+    let color = if selected { ORANGE } else { INK };
+    let icon = Rect::from_center_size(area.center_top() + Vec2::new(0.0, 17.0), Vec2::splat(17.0));
+    paint_tool(painter, tool, icon, color);
+    painter.text(
+        area.center_bottom() - Vec2::new(0.0, 8.0),
+        egui::Align2::CENTER_BOTTOM,
+        tool.label(),
+        egui::FontId::proportional(12.0),
+        color,
+    );
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(
+            egui::WidgetType::SelectableLabel,
+            true,
+            selected,
+            tool.label(),
+        )
+    });
+    response.on_hover_text(tool_hint(tool))
+}
+
+fn paint_tool(painter: &egui::Painter, tool: Tool, area: Rect, color: Color32) {
+    let rect = area.shrink(2.0);
+    let stroke = Stroke::new(1.5_f32, color);
+    let p = |x: f32, y: f32| rect.min + rect.size() * Vec2::new(x, y);
+    let line =
+        |a: (f32, f32), b: (f32, f32)| painter.line_segment([p(a.0, a.1), p(b.0, b.1)], stroke);
+    match tool {
+        Tool::Arrow => {
+            painter.arrow(
+                rect.left_bottom(),
+                rect.right_top() - rect.left_bottom(),
+                stroke,
+            );
+        }
+        Tool::Box => {
+            painter.rect_stroke(rect, 2.0, stroke, egui::StrokeKind::Inside);
+        }
+        Tool::Oval => {
+            painter.add(egui::Shape::ellipse_stroke(
+                rect.center(),
+                rect.size() * Vec2::new(0.56, 0.42),
+                stroke,
+            ));
+        }
+        Tool::Pen => {
+            line((0.04, 0.96), (0.88, 0.12));
+            line((0.04, 0.96), (0.17, 0.54));
+            line((0.04, 0.96), (0.44, 0.83));
+        }
+        Tool::Highlight => {
+            painter.line_segment(
+                [p(0.18, 0.68), p(0.78, 0.08)],
+                Stroke::new(5.0_f32, color.gamma_multiply(0.67)),
+            );
+            line((0.03, 0.92), (0.96, 0.92));
+        }
+        Tool::Text => {
+            line((0.05, 0.16), (0.95, 0.16));
+            line((0.50, 0.18), (0.50, 0.93));
+            line((0.28, 0.93), (0.72, 0.93));
+        }
+        Tool::Step => {
+            painter.circle_stroke(rect.center(), rect.width() * 0.57, stroke);
+            painter.text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                "1",
+                egui::FontId::proportional(11.0),
+                color,
+            );
+        }
+        Tool::Blur => {
+            for y in 0..3 {
+                for x in 0..3 {
+                    painter.circle_filled(
+                        p(x as f32 * 0.43 + 0.08, y as f32 * 0.43 + 0.08),
+                        1.38,
+                        if (x + y) % 2 == 0 {
+                            color
+                        } else {
+                            color.gamma_multiply(0.45)
+                        },
+                    );
+                }
+            }
+        }
+        Tool::Redact => {
+            painter.rect_stroke(rect, 2.0, stroke, egui::StrokeKind::Inside);
+            painter.rect_filled(rect.shrink(2.4), 1.0, color.gamma_multiply(0.7));
+        }
+        Tool::Crop => {
+            line((0.23, 0.0), (0.23, 0.79));
+            line((0.23, 0.79), (1.0, 0.79));
+            line((0.0, 0.22), (0.78, 0.22));
+            line((0.78, 0.22), (0.78, 1.0));
+        }
     }
 }
 

@@ -4,10 +4,10 @@
 
 Stillshot is an MIT-licensed screenshot editor for macOS and Windows. Both versions use the same Rust editor and store images locally.
 
-[![Download Stillshot for macOS (.dmg)](https://img.shields.io/badge/macOS-Download%20DMG-ff9f66?style=for-the-badge)](https://github.com/elfekyjr/stillshot/releases/download/v2.1.2/Stillshot-2.1.2.dmg)
-[![Download Stillshot for Windows (.exe)](https://img.shields.io/badge/Windows-Download%20Installer-ff9f66?style=for-the-badge)](https://github.com/elfekyjr/stillshot/releases/download/v2.1.2/Stillshot-2.1.2-Windows-x64-Setup.exe)
+[![Download Stillshot for macOS (.dmg)](https://img.shields.io/badge/macOS-Download%20DMG-ff9f66?style=for-the-badge)](https://github.com/elfekyjr/stillshot/releases/download/v2.2.1/Stillshot-2.2.1.dmg)
+[![Download Stillshot for Windows (.msi)](https://img.shields.io/badge/Windows-Download%20Installer-ff9f66?style=for-the-badge)](https://github.com/elfekyjr/stillshot/releases/download/v2.2.1/Stillshot-2.2.1-Windows-x64.msi)
 
-[Release notes and SHA-256 checksums](https://github.com/elfekyjr/stillshot/releases/tag/v2.1.2) · [Browse the exact v2.1.2 source](https://github.com/elfekyjr/stillshot/tree/v2.1.2)
+[Release notes and SHA-256 checksums](https://github.com/elfekyjr/stillshot/releases/tag/v2.2.1) · [Browse the exact v2.2.1 source](https://github.com/elfekyjr/stillshot/tree/v2.2.1)
 
 ## Screenshots
 
@@ -30,7 +30,7 @@ These images show the shared Rust interface running on macOS.
 1. Run the x64 MSI and approve the Windows administrator prompt. Windows Installer places Stillshot in **Program Files**, creates a Start menu shortcut, and registers it in **Settings → Apps → Installed apps**. If the old per-user copy remains, quit it and use **Remove old install** in the new app. This keeps your existing library.
 2. The installer has no Authenticode certificate. Microsoft Defender SmartScreen may show an unfamiliar-app warning. Verify the download against the release checksum. If you trust the download and your device policy permits it, select **More info → Run anyway** if offered. Keep Defender and Smart App Control enabled. [Microsoft's SmartScreen documentation](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)
 
-On macOS, compute the file's hash with `shasum -a 256 Stillshot-2.1.2.dmg`. On Windows, use `Get-FileHash .\Stillshot-2.1.2-Windows-x64-Setup.exe -Algorithm SHA256` in PowerShell. Compare the result with `SHA256SUMS.txt` on the release.
+On macOS, compute the file's hash with `shasum -a 256 Stillshot-2.2.1.dmg`. On Windows, use `Get-FileHash .\Stillshot-2.2.1-Windows-x64.msi -Algorithm SHA256` in PowerShell. Compare the result with `SHA256SUMS.txt` on the release.
 
 ## Capture and edit
 

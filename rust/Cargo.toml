@@ -1,0 +1,29 @@
+[package]
+name = "stillshot"
+version = "2.0.0"
+edition = "2021"
+license = "MIT"
+description = "Local screenshot capture and editing for Windows"
+publish = false
+
+[dependencies]
+ab_glyph = "0.2.32"
+eframe = { version = "0.32.3", default-features = false, features = ["default_fonts", "glow"] }
+image = { version = "0.25.8", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "tiff", "webp"] }
+imageproc = { version = "0.25.0", default-features = false }
+rfd = { version = "0.15.4", default-features = false }
+tempfile = "3.23.0"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_DataExchange",
+    "Win32_System_Memory", "Win32_System_Threading", "Win32_Security", "Win32_Storage_Xps", "Win32_UI_HiDpi",
+    "Win32_UI_WindowsAndMessaging"
+] }
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.4"

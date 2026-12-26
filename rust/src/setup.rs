@@ -100,10 +100,8 @@ mod mac {
 
     fn running() -> bool {
         unsafe {
-            let workspace: Retained<AnyObject> = msg_send![class!(NSWorkspace), sharedWorkspace];
             let id: Retained<AnyObject> = msg_send![class!(NSString), stringWithUTF8String: c"org.stillshot.ScreenshotEditor".as_ptr()];
-            let instances: Retained<AnyObject> =
-                msg_send![&*workspace, runningApplicationsWithBundleIdentifier: &*id];
+            let instances: Retained<AnyObject> = msg_send![class!(NSRunningApplication), runningApplicationsWithBundleIdentifier: &*id];
             let count: usize = msg_send![&*instances, count];
             count > 0
         }

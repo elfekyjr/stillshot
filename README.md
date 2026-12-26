@@ -27,7 +27,7 @@ These images show the shared Rust interface running on macOS.
 
 ### Windows 10 or 11, x64
 
-1. Run the Windows setup executable. It installs for your account under Local AppData → Programs → Stillshot. For an upgrade from the old installer, first back up the local library and remove the previous app.
+1. Run the x64 MSI and approve the Windows administrator prompt. Windows Installer places Stillshot in **Program Files**, creates a Start menu shortcut, and registers it in **Settings → Apps → Installed apps**. If the old per-user copy remains, quit it and use **Remove old install** in the new app. This keeps your existing library.
 2. The installer has no Authenticode certificate. Microsoft Defender SmartScreen may show an unfamiliar-app warning. Verify the download against the release checksum. If you trust the download and your device policy permits it, select **More info → Run anyway** if offered. Keep Defender and Smart App Control enabled. [Microsoft's SmartScreen documentation](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)
 
 On macOS, compute the file's hash with `shasum -a 256 Stillshot-2.1.2.dmg`. On Windows, use `Get-FileHash .\Stillshot-2.1.2-Windows-x64-Setup.exe -Algorithm SHA256` in PowerShell. Compare the result with `SHA256SUMS.txt` on the release.
@@ -45,7 +45,7 @@ On Windows, drag over the preview to confirm a region capture. Cancel with Esc a
 
 ## Uninstall
 
-Quit Stillshot before uninstalling. On macOS, run **Uninstall Stillshot** in Applications. On Windows, remove **Stillshot** from **Settings → Apps**. After confirmation, the uninstaller removes the app and the current account’s local screenshot library. Files exported to other locations stay on disk.
+Quit Stillshot before uninstalling. On macOS, run **Uninstall Stillshot** in Applications. On Windows, remove **Stillshot** from **Settings → Apps**. On macOS, the uninstaller removes the app and local library after confirmation. The Windows MSI uninstaller removes the program and Start menu shortcut. The Windows screenshot library and exported images remain on disk.
 
 ## Storage and security
 
@@ -62,7 +62,7 @@ cargo run --locked --manifest-path rust/Cargo.toml
 
 On macOS, install the `aarch64-apple-darwin` and `x86_64-apple-darwin` Rust targets and Apple's Command Line Tools, then run `cargo run --locked --manifest-path rust/Cargo.toml --bin package -- mac-dmg build/Stillshot.dmg`.
 
-On Windows with the MSVC Build Tools, run `cargo run --locked --manifest-path rust/Cargo.toml --bin package -- windows build/Stillshot-Windows-x64-Setup.exe`. Run RustSec with `cargo audit` from `rust`.
+On Windows with the MSVC Build Tools and WiX Toolset 3, run `cargo run --locked --manifest-path rust/Cargo.toml --bin package -- windows build/Stillshot-Windows-x64.msi`. Run RustSec with `cargo audit` from `rust`.
 
 The automated tests cover bounded image decoding, editing, history, stitching, export, and library writes. Live capture, clipboard integration, and installation should also be checked on each target OS. See [LICENSE](LICENSE) for redistribution terms.
 

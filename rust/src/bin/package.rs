@@ -32,8 +32,11 @@ fn main() -> Result<()> {
             .unwrap_or_else(|_| "x86_64-pc-windows-msvc".into());
         let dir = tempfile::tempdir()?;
         build(&manifest, dir.path(), &target)?;
-        fs::copy(
-            dir.path().join(target).join("release/stillshot.exe"),
+        if output.extension().and_then(|extension| extension.to_str()) != Some("msi") {
+            return Err("Windows package output must have an .msi extension".into());
+        }
+        windows_msi(
+            &dir.path().join(target).join("release/stillshot.exe"),
             &output,
         )?;
         return Ok(());
@@ -153,3 +156,5 @@ fn sign(path: &Path) -> Result<()> {
         .args(["--verify", "--strict"])
         .arg(path))
 }
+
+include!("windows_msi.rs.inc");

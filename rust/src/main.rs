@@ -4,18 +4,16 @@ mod editor;
 mod imaging;
 mod library;
 mod platform;
+#[cfg(target_os = "macos")]
 mod setup;
 mod ui;
+#[cfg(windows)]
+mod windows_setup;
 
 use eframe::egui;
 
 fn main() -> eframe::Result {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    #[cfg(windows)]
-    if args.first().is_some_and(|arg| arg == "--finish-uninstall") {
-        setup::cleanup();
-        return Ok(());
-    }
     #[cfg(windows)]
     let _session = match platform::single_instance() {
         Ok(session) => session,
@@ -42,6 +40,7 @@ fn main() -> eframe::Result {
             1
         });
     }
+    #[cfg(target_os = "macos")]
     if let Some(mode) = setup::mode() {
         return setup::run(mode);
     }

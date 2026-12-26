@@ -18,10 +18,10 @@ use std::{
 };
 
 const INK: Color32 = Color32::from_rgb(237, 240, 248);
-const MUTED: Color32 = Color32::from_rgb(166, 176, 194);
+const MUTED: Color32 = Color32::from_rgb(183, 190, 203);
 const ORANGE: Color32 = Color32::from_rgb(255, 164, 109);
 const PANEL: Color32 = Color32::from_rgb(24, 29, 39);
-const STAGE: Color32 = Color32::from_rgb(15, 21, 31);
+const STAGE: Color32 = Color32::from_rgb(17, 21, 29);
 const RIBBON: Color32 = Color32::from_rgb(28, 35, 49);
 const CONTROL: Color32 = Color32::from_rgb(35, 44, 59);
 const BORDER: Color32 = Color32::from_rgb(43, 54, 73);
@@ -94,7 +94,8 @@ pub fn style(ctx: &egui::Context) {
     style.visuals.selection.bg_fill = Color32::from_rgb(83, 55, 43);
     style.visuals.selection.stroke = Stroke::new(1.0_f32, ORANGE);
     style.spacing.item_spacing = Vec2::new(8.0, 8.0);
-    style.spacing.button_padding = Vec2::new(11.0, 5.0);
+    style.spacing.button_padding = Vec2::new(12.0, 7.0);
+    style.spacing.interact_size.y = 30.0;
     ctx.set_style(style);
 }
 
@@ -262,6 +263,11 @@ impl Stillshot {
             return;
         }
         let timer = self.delay;
+        self.status = if timer == 0 {
+            "Preparing capture…".into()
+        } else {
+            format!("Capture scheduled in {timer} seconds.")
+        };
         let select_region = cfg!(windows) && matches!(capture, Capture::Region);
         #[cfg(target_os = "macos")]
         ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
@@ -480,6 +486,17 @@ impl Stillshot {
                         ui.image((logo.id(), Vec2::splat(45.0)));
                     }
                     ui.label(RichText::new("Stillshot").size(24.0).strong());
+                    #[cfg(windows)]
+                    if crate::windows_setup::available() {
+                        if ui
+                            .button("Remove old install")
+                            .on_hover_text("Clean up the previous per-user installation")
+                            .clicked()
+                        {
+                            self.status =
+                                crate::windows_setup::remove().unwrap_or_else(|error| error);
+                        }
+                    }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_enabled_ui(!self.busy && self.region.is_none(), |ui| {
                             if ui
@@ -1224,12 +1241,12 @@ fn tool_tile(ui: &mut egui::Ui, tool: Tool, selected: bool, width: f32) -> egui:
             area,
             8.0,
             Stroke::new(
-                1.0_f32,
-                if selected {
-                    ORANGE.gamma_multiply(0.65)
+                if response.has_focus() {
+                    2.0_f32
                 } else {
-                    MUTED
+                    1.0_f32
                 },
+                if response.has_focus() { INK } else { ORANGE },
             ),
             egui::StrokeKind::Inside,
         );
@@ -1241,7 +1258,7 @@ fn tool_tile(ui: &mut egui::Ui, tool: Tool, selected: bool, width: f32) -> egui:
         area.center_bottom() - Vec2::new(0.0, 8.0),
         egui::Align2::CENTER_BOTTOM,
         tool.label(),
-        egui::FontId::proportional(12.0),
+        egui::FontId::proportional(13.0),
         color,
     );
     response.widget_info(|| {

@@ -1,9 +1,3 @@
-#[cfg(windows)]
-#[path = "windows_setup.rs"]
-mod windows;
-#[cfg(windows)]
-pub use windows::{cleanup, mode, run};
-
 #[cfg(target_os = "macos")]
 pub use mac::{mode, run};
 

@@ -27,7 +27,7 @@ These images show the shared Rust interface running on macOS.
 
 ### Windows 10 or 11, x64
 
-1. Run the Windows setup executable. It installs for your account and adds a Start menu shortcut.
+1. Run the Windows setup executable. It installs for your account under Local AppData → Programs → Stillshot. For an upgrade from the old installer, first back up the local library and remove the previous app.
 2. The installer has no Authenticode certificate. Microsoft Defender SmartScreen may show an unfamiliar-app warning. Verify the download against the release checksum. If you trust the download and your device policy permits it, select **More info → Run anyway** if offered. Keep Defender and Smart App Control enabled. [Microsoft's SmartScreen documentation](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)
 
 On macOS, compute the file's hash with `shasum -a 256 Stillshot-2.1.0.dmg`. On Windows, use `Get-FileHash .\Stillshot-2.1.0-Windows-x64-Setup.exe -Algorithm SHA256` in PowerShell. Compare the result with `SHA256SUMS.txt` on the release.
@@ -53,16 +53,16 @@ The library uses `~/Library/Application Support/Stillshot/Library` on macOS and 
 
 ## Build and test
 
-The application and macOS utilities are Rust. Windows packaging uses NSIS. Use stable Rust 1.89 or newer and the checked-in Cargo lockfile.
+The application, installers, and packaging driver are written in Rust. Use stable Rust 1.89 or newer and the checked-in Cargo lockfile.
 
 ```sh
 cargo test --locked --manifest-path rust/Cargo.toml
 cargo run --locked --manifest-path rust/Cargo.toml
 ```
 
-On macOS, run `./build.sh` to build a local app. For a universal DMG, install the `aarch64-apple-darwin` and `x86_64-apple-darwin` Rust targets and run `./package.sh`. Apple's Command Line Tools are required.
+On macOS, install the `aarch64-apple-darwin` and `x86_64-apple-darwin` Rust targets and Apple's Command Line Tools, then run `cargo run --locked --manifest-path rust/Cargo.toml --bin package -- mac-dmg build/Stillshot.dmg`.
 
-On Windows, run `cargo build --locked --release --manifest-path rust/Cargo.toml` with native MSVC Build Tools. To build the installer, run `makensis /DSTILLSHOT_BINARY=..\target\release\stillshot.exe Stillshot.nsi` from `rust\installer`. Run RustSec with `cargo audit` from `rust`.
+On Windows with the MSVC Build Tools, run `cargo run --locked --manifest-path rust/Cargo.toml --bin package -- windows build/Stillshot-Windows-x64-Setup.exe`. Run RustSec with `cargo audit` from `rust`.
 
 The automated tests cover bounded image decoding, editing, history, stitching, export, and library writes. Live capture, clipboard integration, and installation should also be checked on each target OS. See [LICENSE](LICENSE) for redistribution terms.
 

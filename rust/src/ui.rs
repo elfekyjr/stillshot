@@ -263,6 +263,9 @@ impl Stillshot {
         }
         let timer = self.delay;
         let select_region = cfg!(windows) && matches!(capture, Capture::Region);
+        #[cfg(target_os = "macos")]
+        ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
+        #[cfg(windows)]
         ctx.send_viewport_cmd(ViewportCommand::Visible(false));
         self.work(ctx, move || {
             std::thread::sleep(Duration::from_millis(350) + Duration::from_secs(timer));
@@ -398,6 +401,9 @@ impl Stillshot {
                 }
                 Event::Capture(select_region, result) => {
                     self.busy = false;
+                    #[cfg(target_os = "macos")]
+                    ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+                    #[cfg(windows)]
                     ctx.send_viewport_cmd(ViewportCommand::Visible(true));
                     ctx.send_viewport_cmd(ViewportCommand::Focus);
                     match result {
@@ -784,6 +790,14 @@ impl Stillshot {
                 });
                 if !self.status.is_empty() {
                     ui.label(RichText::new(&self.status).color(MUTED));
+                    #[cfg(target_os = "macos")]
+                    if self.requested_permission
+                        && !self.busy
+                        && !platform::preflight()
+                        && ui.button("Open Screen Recording settings").clicked()
+                    {
+                        platform::request_permission(false);
+                    }
                 }
             });
     }

@@ -1,7 +1,8 @@
 [package]
 name = "stillshot"
-version = "2.1.0"
+version = "2.1.1"
 edition = "2021"
+default-run = "stillshot"
 license = "MIT"
 description = "Local screenshot capture and editing for Windows"
 publish = false

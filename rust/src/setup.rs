@@ -1,15 +1,8 @@
 #[cfg(windows)]
-pub struct Mode;
-
+#[path = "windows_setup.rs"]
+mod windows;
 #[cfg(windows)]
-pub fn mode() -> Option<Mode> {
-    None
-}
-
-#[cfg(windows)]
-pub fn run(_: Mode) -> eframe::Result {
-    Ok(())
-}
+pub use windows::{cleanup, mode, run};
 
 #[cfg(target_os = "macos")]
 pub use mac::{mode, run};
@@ -145,7 +138,36 @@ mod mac {
             .ancestors()
             .nth(4)
             .ok_or("Open the installer from the Stillshot disk image.")?;
-        let target = Path::new("/Applications");
+        let selected;
+        let source = if source.join("Stillshot.app").is_dir() {
+            source
+        } else {
+            selected = rfd::FileDialog::new()
+                .set_title("Choose the mounted Stillshot disk image")
+                .set_directory("/Volumes")
+                .pick_folder()
+                .ok_or("Installation cancelled. Open the DMG and select its mounted volume.")?;
+            &selected
+        };
+        let system = Path::new("/Applications");
+        let mut staging = tempfile::Builder::new();
+        staging.prefix(".Stillshot-");
+        let home_apps;
+        let (target, stage) = match staging.tempdir_in(system) {
+            Ok(stage) => (system, stage),
+            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+                if BUNDLES.iter().any(|(name, _)| exists(&system.join(name))) {
+                    return Err("Finder needs administrator approval to replace the existing apps in /Applications. Drag both apps from the DMG into Applications.".into());
+                }
+                home_apps =
+                    PathBuf::from(std::env::var_os("HOME").ok_or("Home folder is unavailable.")?)
+                        .join("Applications");
+                fs::create_dir_all(&home_apps).map_err(message)?;
+                let stage = staging.tempdir_in(&home_apps).map_err(message)?;
+                (home_apps.as_path(), stage)
+            }
+            Err(error) => return Err(message(error)),
+        };
         for (name, id) in BUNDLES {
             let input = source.join(name);
             validate(&input, id)?;
@@ -163,8 +185,6 @@ mod mac {
                 validate(&output, id)?;
             }
         }
-        let stage = tempfile::Builder::new().prefix(".Stillshot-").tempdir_in(target)
-            .map_err(|error| format!("Applications is not writable. Drag both Stillshot apps to Applications in Finder. {error}"))?;
         for (name, _) in BUNDLES {
             if !Command::new("/usr/bin/ditto")
                 .arg(source.join(name))
@@ -208,7 +228,10 @@ mod mac {
             }
             return Err(message(error));
         }
-        Ok("Stillshot and Uninstall Stillshot are in Applications.".into())
+        Ok(format!(
+            "Installed Stillshot and Uninstall Stillshot in {}.",
+            target.display()
+        ))
     }
 
     fn uninstall() -> Result<String> {
